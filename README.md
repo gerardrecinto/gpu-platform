@@ -51,4 +51,6 @@ Input is one row per node: `node,gpus,hours,util_avg,price_per_gpu_hour`. The re
 
 Not verified: `promtool` was not available, so the PromQL is checked for structure and metric names, not parsed. Nothing has run on a real GPU cluster.
 
+Contributing: see [CONTRIBUTING.md](CONTRIBUTING.md). Good first issues are labelled.
+
 MIT licensed.
