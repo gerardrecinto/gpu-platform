@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: trainer
+spec:
+  replicas: 1
+  template:
+    spec:
+      containers:
+        - name: train
+          image: registry.example.com/trainer:latest
+          resources:
+            requests:
+              nvidia.com/gpu: 2
+            limits:
+              nvidia.com/gpu: 1
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: preprocess
+spec:
+  tolerations:
+    - key: nvidia.com/gpu
+      operator: Exists
+  containers:
+    - name: prep
+      image: registry.example.com/prep:2.1
+      resources:
+        limits:
+          cpu: "4"

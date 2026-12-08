@@ -1,0 +1,6 @@
+node,gpus,hours,util_avg,price_per_gpu_hour
+gpu-train-01,8,720,0.82,3.10
+gpu-train-02,8,720,0.74,3.10
+gpu-infer-01,4,720,0.31,2.40
+gpu-infer-02,4,720,0.18,2.40
+gpu-dev-01,2,720,0.07,1.90

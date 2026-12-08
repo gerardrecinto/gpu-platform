@@ -1,0 +1,22 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-server
+spec:
+  replicas: 2
+  template:
+    spec:
+      nodeSelector:
+        nvidia.com/gpu.product: NVIDIA-A100-SXM4-80GB
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: server
+          image: registry.example.com/llm-server:1.4.2
+          resources:
+            limits:
+              nvidia.com/gpu: 1
+              memory: 48Gi

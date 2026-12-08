@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>gpu-platform: lint GPU workloads, find idle spend, check DCGM alerts</title><meta name="description" content="Lint Kubernetes GPU manifests, find idle GPU spend, and check DCGM alert rules.">
+<style>
+:root{--bg:#fff;--fg:#14171a;--mut:#5b6670;--line:#dfe4e8;--card:#f6f8fa;--acc:#0a5bd3;--ok:#0f7a3d;--bad:#b3261e;--code:#eef1f4}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1114;--fg:#e8ecef;--mut:#93a0ab;--line:#262c32;--card:#161b20;--acc:#6aa8ff;--ok:#4cc37e;--bad:#ff7b72;--code:#1c2229}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:960px;margin:0 auto;padding:32px 20px 80px}
+h1{font-size:2.2rem;line-height:1.15;margin:0 0 10px}h2{font-size:1.35rem;margin:44px 0 12px;border-top:1px solid var(--line);padding-top:24px}
+p{margin:0 0 12px}.lead{font-size:1.15rem;color:var(--mut);max-width:720px}
+a{color:var(--acc)}code,pre{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);border-radius:6px}
+code{padding:1px 5px}pre{padding:12px 14px;overflow:auto;margin:0 0 12px}pre code{padding:0;background:none}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}.btn{display:inline-block;padding:9px 16px;border-radius:8px;border:1px solid var(--line);text-decoration:none;font-weight:600;background:var(--card);color:var(--fg)}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0 16px}th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mut);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:12px 0}
+.ok{color:var(--ok);font-weight:700}.bad{color:var(--bad);font-weight:700}.mut{color:var(--mut)}
+label{display:inline-block;margin:4px 14px 4px 0;font-size:14px}input[type=number]{width:80px;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+button{font:inherit;cursor:pointer;padding:7px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}button:hover{border-color:var(--acc)}
+textarea,select{width:100%;font:13px ui-monospace,Menlo,monospace;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}.chip{padding:3px 9px;border-radius:99px;border:1px solid var(--line);font-size:13px;background:var(--bg)}.chip.q{border-color:var(--ok);color:var(--ok);font-weight:700}
+.small{font-size:13px}footer{margin-top:48px;color:var(--mut);font-size:14px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+</style></head><body><main>
+
+<h1>gpu-platform</h1>
+<p class="lead">Keep GPU workloads on Kubernetes correct and cheap. Lint manifests for the mistakes that waste GPUs or fail scheduling, find idle GPU spend, and check the alert rules that watch GPUs through the DCGM exporter.</p>
+<div class="btns"><a class="btn p" href="https://github.com/gerardrecinto/gpu-platform">View on GitHub</a><a class="btn" href="#lint">Lint a manifest</a><a class="btn" href="#cost">Idle spend</a></div>
+<pre><code>python3 -m gpuctl lint examples/manifests
+python3 -m gpuctl cost examples/utilization.csv --target 0.7</code></pre>
+<h2 id="lint">Lint a manifest in your browser</h2>
+<p>Paste workload objects as JSON (<code>kubectl get deploy x -o json</code>), one object or a list. Nothing leaves the page. The CLI reads YAML and runs the same rules.</p>
+<p><button data-ex="bad">Bad example</button> <button data-ex="good">Good example</button></p>
+<textarea id="src" rows="14" spellcheck="false" aria-label="Workload JSON"></textarea>
+<p><button id="run">Lint</button> <span id="count" class="mut"></span></p><div id="out"></div>
+<h2 id="cost">Idle GPU spend</h2>
+<p>Synthetic utilisation and prices for five nodes over 720 hours. Move the target utilisation: the saving is what the same work costs on fewer GPUs at that target.</p>
+<label>Target utilisation <input type="number" id="tgt" value="70" min="10" max="100" step="5"> %</label>
+<table id="costTable"><thead><tr><th>Node</th><th>GPUs</th><th>Util</th><th>Spend</th><th>Idle</th><th>Saving</th></tr></thead><tbody></tbody></table><p id="tot"></p>
+<h2>Decisions</h2>
+<table>
+<tr><th>Choice</th><th>Why</th><th>Cost</th></tr>
+<tr><td>Errors for what Kubernetes rejects or mis-schedules</td><td>A request that differs from its limit fails admission; a missing nodeSelector only risks the wrong hardware</td><td>Some real problems are warnings</td></tr>
+<tr><td>Saving is an estimate at a target</td><td>Whether work packs onto fewer GPUs is a judgement; idle time is a fact</td><td>70% leaves burst headroom and gives up some saving</td></tr>
+<tr><td>Every alert has a duration and a runbook</td><td>One DCGM sample can spike, and an alert with no action trains people to ignore it</td><td>Slower to fire</td></tr>
+</table>
+<h2>What is verified</h2>
+<p>20 tests cover each rule with passing and failing cases, every workload kind, exit codes, cost math, bad input and the alert checker. CI runs them. The page runs a JavaScript port of the rules and matches the CLI on both examples. Not verified: <code>promtool</code> was not available, so alert PromQL is checked for structure and metric names only, and nothing has run on a real GPU cluster. Prices and utilisation are invented.</p>
+
+<footer>Source and tests: <a href="https://github.com/gerardrecinto/gpu-platform">github.com/gerardrecinto/gpu-platform</a>. MIT licensed.</footer>
+</main><script>const EX={bad:[{"apiVersion": "apps/v1", "kind": "Deployment", "metadata": {"name": "trainer"}, "spec": {"replicas": 1, "template": {"spec": {"containers": [{"name": "train", "image": "registry.example.com/trainer:latest", "resources": {"requests": {"nvidia.com/gpu": 2}, "limits": {"nvidia.com/gpu": 1}}}]}}}}, {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "preprocess"}, "spec": {"tolerations": [{"key": "nvidia.com/gpu", "operator": "Exists"}], "containers": [{"name": "prep", "image": "registry.example.com/prep:2.1", "resources": {"limits": {"cpu": "4"}}}]}}],good:[{"apiVersion": "apps/v1", "kind": "Deployment", "metadata": {"name": "llm-server"}, "spec": {"replicas": 2, "template": {"spec": {"nodeSelector": {"nvidia.com/gpu.product": "NVIDIA-A100-SXM4-80GB"}, "tolerations": [{"key": "nvidia.com/gpu", "operator": "Exists"}], "securityContext": {"runAsNonRoot": true}, "containers": [{"name": "server", "image": "registry.example.com/llm-server:1.4.2", "resources": {"limits": {"nvidia.com/gpu": 1, "memory": "48Gi"}}}]}}}}]};const ROWS=[{"node": "gpu-train-01", "gpus": "8", "hours": "720", "util_avg": "0.82", "price_per_gpu_hour": "3.10"}, {"node": "gpu-train-02", "gpus": "8", "hours": "720", "util_avg": "0.74", "price_per_gpu_hour": "3.10"}, {"node": "gpu-infer-01", "gpus": "4", "hours": "720", "util_avg": "0.31", "price_per_gpu_hour": "2.40"}, {"node": "gpu-infer-02", "gpus": "4", "hours": "720", "util_avg": "0.18", "price_per_gpu_hour": "2.40"}, {"node": "gpu-dev-01", "gpus": "2", "hours": "720", "util_avg": "0.07", "price_per_gpu_hour": "1.90"}]
+const $=id=>document.getElementById(id);
+const GPU='nvidia.com/gpu',KINDS={Pod:['spec'],Deployment:['spec','template','spec'],StatefulSet:['spec','template','spec'],DaemonSet:['spec','template','spec'],Job:['spec','template','spec'],CronJob:['spec','jobTemplate','spec','template','spec']};
+const dig=(o,p)=>{for(const k of p)o=(o||{})[k];return o||{}};const q=v=>v==null?null:String(v);
+function lintDoc(d){const kind=d.kind;if(!KINDS[kind])return[];const where=kind+'/'+((d.metadata||{}).name||'?');const pod=dig(d,KINDS[kind]);const out=[];let gpuAny=false;
+ for(const c of (pod.containers||[]).concat(pod.initContainers||[])){const cn=where+':'+(c.name||'?');const res=c.resources||{};const lim=res.limits||{},req=res.requests||{};const gl=q(lim[GPU]),gr=q(req[GPU]);
+  if(gl||gr){gpuAny=true;for(const v of [gl,gr])if(v!==null&&!/^[0-9]+$/.test(v))out.push(['N001','error',cn,`${GPU} is ${v}: GPUs are whole numbers`]);
+   if(gl===null)out.push(['N002','error',cn,`${GPU} is requested but not set under limits`]);else if(gr!==null&&gr!==gl)out.push(['N002','error',cn,`${GPU} request ${gr} differs from limit ${gl}`])}
+  const image=String(c.image||'');const tag=image.split('/').pop();if(!image.includes('@sha256:')&&(!tag.includes(':')||tag.endsWith(':latest')))out.push(['N003','warn',cn,`image ${image} is untagged or :latest`]);
+  if(!('memory' in lim))out.push(['N004','warn',cn,'no memory limit']);
+  const sc=Object.assign({},pod.securityContext||{},c.securityContext||{});if(!sc.runAsNonRoot)out.push(['N007','warn',cn,'runAsNonRoot is not set'])}
+ const tol=(pod.tolerations||[]).some(t=>t.key===GPU);
+ if(gpuAny&&!(Object.keys(pod.nodeSelector||{}).length||Object.keys(dig(pod,['affinity','nodeAffinity'])).length))out.push(['N005','warn',where,'GPU pod has no nodeSelector or nodeAffinity']);
+ if(tol&&!gpuAny)out.push(['N006','warn',where,'tolerates the GPU taint but requests no GPU']);return out}
+function esc(x){return String(x).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+function run(){let docs;try{docs=JSON.parse($('src').value)}catch(e){$('out').innerHTML='<p class="bad">Not valid JSON: '+esc(e.message)+'</p>';$('count').textContent='';return}
+ if(docs.kind==='List')docs=docs.items;if(!Array.isArray(docs))docs=[docs];const f=docs.flatMap(lintDoc);
+ $('count').textContent=f.length+' findings';
+ $('out').innerHTML=f.length?`<table><thead><tr><th>Severity</th><th>Rule</th><th>Where</th><th>Finding</th></tr></thead><tbody>${f.map(x=>`<tr><td class="${x[1]==='error'?'bad':''}">${x[1]}</td><td>${x[0]}</td><td><code>${esc(x[2])}</code></td><td>${esc(x[3])}</td></tr>`).join('')}</tbody></table>`:'<p class="ok">No findings.</p>'}
+document.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>{$('src').value=JSON.stringify(EX[b.dataset.ex],null,2);run()});$('run').onclick=run;$('src').value=JSON.stringify(EX.bad,null,2);run();
+function cost(){const t=(+$('tgt').value)/100;let S=0,I=0,V=0;
+ $("costTable").tBodies[0].innerHTML=ROWS.map(r=>{const g=+r.gpus,h=+r.hours,u=+r.util_avg,p=+r.price_per_gpu_hour;const gh=g*h,spend=gh*p,busy=gh*u,need=busy?Math.ceil(busy/(h*t)):0,save=Math.max(0,spend-need*h*p),idle=spend*(1-u);S+=spend;I+=idle;V+=save;
+  return`<tr><td><code>${r.node}</code></td><td>${g}</td><td>${Math.round(u*100)}%</td><td>${Math.round(spend)}</td><td>${Math.round(idle)}</td><td>${Math.round(save)}</td></tr>`}).join('');
+ $('tot').innerHTML=`<strong>Total spend ${Math.round(S)}, idle ${Math.round(I)} (${Math.round(I/S*100)}%), saving at ${Math.round(t*100)}% utilisation ${Math.round(V)}.</strong> Prices are invented.`}
+$('tgt').addEventListener('input',cost);cost();
+</script></body></html>

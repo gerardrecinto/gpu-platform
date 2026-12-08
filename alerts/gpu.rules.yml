@@ -1,0 +1,35 @@
+groups:
+  - name: gpu
+    rules:
+      - alert: GPUHighTemperature
+        expr: DCGM_FI_DEV_GPU_TEMP > 85
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "GPU {{ $labels.gpu }} on {{ $labels.Hostname }} is above 85C"
+          runbook: "docs/runbook.md#gpu-temperature"
+      - alert: GPUXidError
+        expr: DCGM_FI_DEV_XID_ERRORS > 0
+        for: 1m
+        labels:
+          severity: page
+        annotations:
+          summary: "GPU {{ $labels.gpu }} on {{ $labels.Hostname }} reported XID {{ $value }}"
+          runbook: "docs/runbook.md#xid-errors"
+      - alert: GPUAllocatedButIdle
+        expr: avg_over_time(DCGM_FI_DEV_GPU_UTIL[1h]) < 5
+        for: 2h
+        labels:
+          severity: info
+        annotations:
+          summary: "GPU {{ $labels.gpu }} on {{ $labels.Hostname }} has been under 5% busy for 3 hours"
+          runbook: "docs/runbook.md#idle-gpus"
+      - alert: GPUMemoryNearFull
+        expr: DCGM_FI_DEV_FB_USED / (DCGM_FI_DEV_FB_USED + DCGM_FI_DEV_FB_FREE) > 0.95
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "GPU {{ $labels.gpu }} on {{ $labels.Hostname }} memory is above 95%"
+          runbook: "docs/runbook.md#gpu-memory"
